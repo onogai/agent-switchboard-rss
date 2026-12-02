@@ -30,7 +30,7 @@ Run locally with `python -m rss_addon.server` (loopback by default, port 8775). 
 
 Approve the five working tools for the intended profiles; grant only interactive access to `manage_sources` and `manage_groups`. No preconfigured sources or groups are installed. The installer owns the data and bearer token.
 
-Retention defaults to 30 days (configurable via `RSS_RETENTION_DAYS` in the service environment). Entries still visible in their source keep their IDs. Cleanup runs on demand at most hourly; unacknowledged history loss is explicit. Resynchronize an expired checkpoint with a new name and a chosen initial lookback. Stateless page cursors may expire after cleanup; restart the read.
+Retention defaults to 30 days (configurable via `RSS_RETENTION_DAYS` in the service environment). Entries still visible in their source keep their IDs. Cleanup runs on demand at most hourly; unacknowledged history outside retention may be missed. Existing named checkpoints continue without a reset, and stateless pages continue over surviving observations. Page tokens created before the cursor format change may need a fresh read.
 
 ## References
 

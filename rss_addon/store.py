@@ -78,8 +78,7 @@ class Store:
             if "last_seen" not in {r[1] for r in db.execute("PRAGMA table_info(observations)")}:
                 db.execute("ALTER TABLE observations ADD COLUMN last_seen INTEGER NOT NULL DEFAULT 0")
                 db.execute("UPDATE observations SET last_seen=observed")
-            if "expired" not in {r[1] for r in db.execute("PRAGMA table_info(checkpoints)")}:
-                db.execute("ALTER TABLE checkpoints ADD COLUMN expired INTEGER NOT NULL DEFAULT 0")
+            # Historical expired/generation columns are inert; no migration is needed.
             db.execute("CREATE INDEX IF NOT EXISTS observations_seen ON observations(last_seen)")
 
     @contextmanager
@@ -204,7 +203,7 @@ class Store:
                     (stream, article_id, observed, observed))
 
     def headlines(self, streams, *, since, checkpoint=None, limit=100,
-                  include_description=False, include_timestamp=False, after=0, until=None, generation=None):
+                  include_description=False, include_timestamp=False, after=0, until=None):
         """Return an observation prefix; never acknowledge on read.
 
         since is an epoch-second bootstrap cutoff (publication, falling back
@@ -220,10 +219,6 @@ class Store:
         if checkpoint is not None and (after or until is not None):
             raise ValueError("Checkpoint reads do not use page cursors")
         with self._db(write=checkpoint is not None) as db:
-            current_generation = db.execute("SELECT generation FROM maintenance WHERE id=1").fetchone()[0]
-            if generation is not None and generation != current_generation:
-                raise ValueError("Page expired after history cleanup; restart the read")
-            expired_streams = []
             if checkpoint is None and until is None:
                 until = db.execute("SELECT COALESCE(MAX(seq),0) FROM observations").fetchone()[0]
             rows = []
@@ -235,9 +230,6 @@ class Store:
                         VALUES (?,?,?,?)""", (checkpoint, stream, high, since))
                     cp = db.execute("SELECT * FROM checkpoints WHERE name=? AND stream=?",
                                     (checkpoint, stream)).fetchone()
-                    if cp["expired"]:
-                        expired_streams.append(stream)
-                        continue
                     condition = "o.seq>? AND (o.seq>? OR COALESCE(a.published,o.observed)>=?)"
                     args = (cp["last_seq"], cp["initial_until"], cp["initial_since"])
                 else:
@@ -274,10 +266,7 @@ class Store:
                 db.execute("INSERT INTO batches VALUES (?,?,?,?)",
                            (batch_id, checkpoint, json.dumps(positions), int(time.time())))
             result = {"sources": publishers, "count": len(seen), "has_more": more, "batch_id": batch_id}
-            if expired_streams:
-                result["expired_streams"] = expired_streams
             if checkpoint is None and more:
-                result["generation"] = current_generation
                 result["next_after"] = max(positions.values())
                 result["until"] = until
             return result
@@ -289,22 +278,18 @@ class Store:
             if batch is None:
                 raise ValueError("Unknown or expired batch")
             positions = json.loads(batch["positions"])
-            # Never acknowledge an expired checkpoint, even with an old batch.
-            for stream in positions:
-                cp = db.execute("SELECT expired FROM checkpoints WHERE name=? AND stream=?",
-                                (batch["checkpoint"], stream)).fetchone()
-                if cp is None or cp["expired"]:
-                    raise ValueError("Checkpoint expired; use a new checkpoint name")
             for stream, seq in positions.items():
-                db.execute("""UPDATE checkpoints SET last_seq=MAX(last_seq,?)
+                changed = db.execute("""UPDATE checkpoints SET last_seq=MAX(last_seq,?)
                     WHERE name=? AND stream=?""", (seq, batch["checkpoint"], stream))
+                if changed.rowcount != 1:
+                    raise ValueError("Checkpoint no longer exists")
         return {"acknowledged": True}
 
     def prune(self, *, now=None, force=False):
         """Prune at most hourly, on demand. Keep entries still present in feeds.
 
-        Explicitly mark checkpoints that lost eligible, unacknowledged rows.
-        Do not silently reset their state. A new checkpoint name resynchronizes.
+        Retention may discard unacknowledged rows. Existing checkpoints
+        continue over surviving observations without resetting their cursors.
         """
         now = int(time.time()) if now is None else now
         cutoff = now - self.retention_seconds
@@ -312,13 +297,6 @@ class Store:
             last = db.execute("SELECT last_prune FROM maintenance WHERE id=1").fetchone()[0]
             if not force and last and now - last < 3600:
                 return {"pruned": False}
-            db.execute("""UPDATE checkpoints AS c SET expired=1
-                WHERE expired=0 AND EXISTS (
-                    SELECT 1 FROM observations o JOIN articles a ON a.id=o.article_id
-                    WHERE o.stream=c.stream AND o.last_seen<?
-                      AND o.seq>c.last_seq
-                      AND (o.seq>c.initial_until OR COALESCE(a.published,o.observed)>=c.initial_since)
-                )""", (cutoff,))
             removed = db.execute("DELETE FROM observations WHERE last_seen<?", (cutoff,)).rowcount
             articles = db.execute("""DELETE FROM articles WHERE NOT EXISTS
                 (SELECT 1 FROM observations WHERE article_id=articles.id)""").rowcount
@@ -327,8 +305,7 @@ class Store:
             db.execute("""DELETE FROM checkpoints WHERE NOT EXISTS
                 (SELECT 1 FROM sources WHERE stream=checkpoints.stream)
                 AND NOT EXISTS (SELECT 1 FROM observations WHERE stream=checkpoints.stream)""")
-            db.execute("UPDATE maintenance SET last_prune=?, generation=generation+? WHERE id=1",
-                       (now, int(removed > 0)))
+            db.execute("UPDATE maintenance SET last_prune=? WHERE id=1", (now,))
             return {"pruned": True, "observations": removed, "articles": articles, "batches": batches}
 
     def article(self, article_id):
