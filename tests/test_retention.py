@@ -22,18 +22,23 @@ class RetentionTests(unittest.TestCase):
     def read(self, checkpoint=None, **args):
         return self.store.headlines([self.stream], since=0, checkpoint=checkpoint, **args)
 
-    def test_unacked_expiry_and_acked_checkpoint(self):
+    def test_checkpoint_continues_after_retention_including_legacy_expired(self):
         self.add("old", self.old)
         pending = self.read("pending")
         acked = self.read("acked")
         self.store.acknowledge(acked["batch_id"])
+        # An existing installation can contain a historically expired checkpoint.
+        with self.store._db(write=True) as db:
+            db.execute("UPDATE checkpoints SET expired=1 WHERE name='pending'")
         self.assertEqual(1, self.store.prune(now=self.now, force=True)["articles"])
-        self.assertEqual([self.stream], self.read("pending")["expired_streams"])
-        with self.assertRaises(ValueError):
-            self.store.acknowledge(pending["batch_id"])
         self.add("new", self.now)
+        self.store.acknowledge(pending["batch_id"])
+        new = self.read("pending")
+        self.assertEqual([[2, "new"]], new["sources"]["News"])
+        self.store.acknowledge(new["batch_id"])
+        self.store.acknowledge(pending["batch_id"])
+        self.assertEqual(0, self.read("pending")["count"])
         self.assertEqual(1, self.read("acked")["count"])
-        self.assertEqual(1, self.read("resync")["count"])
         self.assertIsNone(self.store.article(1))
 
     def test_still_visible_entry_preserves_identity(self):
@@ -45,14 +50,17 @@ class RetentionTests(unittest.TestCase):
         self.assertEqual(0, self.read("news")["count"])
         self.assertEqual(1, self.read()["sources"]["News"][0][0])
 
-    def test_page_is_invalidated_after_prune(self):
+    def test_page_continues_over_surviving_rows_after_prune(self):
+        self.add("first", self.now)
         self.add("old", self.old)
-        self.add("new", self.now)
+        self.add("last", self.now)
         page = self.read(limit=1)
         self.assertTrue(page["has_more"])
         self.store.prune(now=self.now, force=True)
-        with self.assertRaisesRegex(ValueError, "Page expired"):
-            self.read(after=page["next_after"], until=page["until"], generation=page["generation"])
+        self.add("outside-page", self.now)
+        continued = self.read(after=page["next_after"], until=page["until"])
+        self.assertEqual([[3, "last"]], continued["sources"]["News"])
+        self.assertFalse(continued["has_more"])
 
     def test_prune_rate_limit(self):
         self.assertTrue(self.store.prune(now=self.now)["pruned"])
