@@ -10,6 +10,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          submodules: true
       - name: Real native and standalone deployment
         env:
           SWITCHBOARD_TEST_DEPLOYMENT_DOCKER: '1'
