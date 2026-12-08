@@ -52,6 +52,26 @@ class StoreTest(unittest.TestCase):
         self.assertEqual("https://publisher.example/a", self.store.article(item[0])["resolved_url"])
         self.assertEqual(item, self.read()["sources"]["Reuters"][0])
 
+    def test_optional_url_projection(self):
+        self.store.ingest(self.streams[0], [Article("a", "Headline", "Reuters",
+                                                   "https://example.com/a", 100, "Summary")])
+        self.store.remember_url(1, "https://publisher.example/a")
+        for description in (False, True):
+            for timestamp in (False, True):
+                for include_url in (False, True):
+                    expected = [1, "Headline"]
+                    if description:
+                        expected.append("Summary")
+                    if timestamp:
+                        expected.append(100)
+                    if include_url:
+                        expected.append("https://example.com/a")
+                    result = self.read(include_description=description, include_timestamp=timestamp,
+                                       include_url=include_url)
+                    self.assertEqual([expected], result["sources"]["Reuters"])
+        self.store.acknowledge(result["batch_id"])
+        self.assertEqual(0, self.read(include_url=True)["count"])
+
     def test_checkpoint_isolation_and_ack(self):
         self.store.ingest(self.streams[0], [article("a"), article("b")])
         first = self.read(limit=1)

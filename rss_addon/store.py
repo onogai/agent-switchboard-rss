@@ -204,7 +204,8 @@ class Store:
                     (stream, article_id, observed, observed))
 
     def headlines(self, streams, *, since, checkpoint=None, limit=100,
-                  include_description=False, include_timestamp=False, after=0, until=None, generation=None):
+                  include_description=False, include_timestamp=False, after=0, until=None, generation=None,
+                  include_url=False):
         """Return an observation prefix; never acknowledge on read.
 
         since is an epoch-second bootstrap cutoff (publication, falling back
@@ -266,6 +267,8 @@ class Store:
                         item.append(row["description"])
                     if include_timestamp:
                         item.append(row["published"])
+                    if include_url:
+                        item.append(row["url"])
                     publishers.setdefault(row["publisher"], []).append(item)
                 positions[row["stream"]] = row["seq"]
             batch_id = None
