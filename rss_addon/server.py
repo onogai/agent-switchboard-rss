@@ -105,7 +105,7 @@ class RSSService:
         self.collector = Collector(store, http)
         self.reader = ArticleReader(store, http)
 
-    async def headlines(self, sources, *, since, checkpoint, limit, description, timestamp, page):
+    async def headlines(self, sources, *, since, checkpoint, limit, description, timestamp, page, include_url=False):
         if not sources:
             raise ValueError("Select at least one enabled source or search")
         if checkpoint is not None:
@@ -119,13 +119,13 @@ class RSSService:
             data = await self.collector.headlines(
                 active, refresh_sources=False, since=position["since"], after=position["after"],
                 until=position["until"], generation=position["generation"], limit=limit, include_description=description,
-                include_timestamp=timestamp,
+                include_timestamp=timestamp, include_url=include_url,
             )
         else:
             position = {"scope": _scope(sources), "since": cutoff(since)}
             data = await self.collector.headlines(
                 sources, since=position["since"], checkpoint=checkpoint, limit=limit,
-                include_description=description, include_timestamp=timestamp,
+                include_description=description, include_timestamp=timestamp, include_url=include_url,
             )
         if "next_after" in data:
             position.update(after=data.pop("next_after"), until=data.pop("until"),
@@ -180,29 +180,32 @@ def make_server(store: Store, *, auth=None, http=None):
         sources: SourceList = [], groups: SourceList = [], since: str | int = "24h",
         checkpoint: str | None = None, limit: HeadlineLimit = 100,
         include_description: bool = False, include_timestamp: bool = False,
-        page: str | None = None,
+        page: str | None = None, include_url: bool = False,
     ) -> dict:
-        """Fetch named sources/groups. Rows: [article ID, title, optional description, optional UTC epoch time].
+        """Fetch named sources/groups. Rows: [article ID, title, optional description, optional UTC epoch time, optional source URL].
         With checkpoint, acknowledge batch_id only after handling; repeat until has_more is false.
         Without checkpoint, use next_page with the same sources/groups. since sets the initial lookback.
-        Errors are source-specific; failed sources are not acknowledged. Expired checkpoint: use a new name and lookback. No article bodies or URLs."""
+        Errors are source-specific; failed sources are not acknowledged. Expired checkpoint: use a new name and lookback. No article bodies. include_url returns the stored feed URL (Google News may be indirect), without article fetching or URL resolution."""
         selected = await asyncio.to_thread(store.select_sources, sources, groups)
         return await service.headlines(selected, since=since, checkpoint=checkpoint, limit=limit,
-                                       description=include_description, timestamp=include_timestamp, page=page)
+                                       description=include_description, timestamp=include_timestamp, page=page,
+                                       include_url=include_url)
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False))
     async def search_news(
         query: Annotated[str | None, Field(max_length=2000)] = None, language: str = "en", region: str = "US",
         searches: SearchList = [], since: str | int = "24h", limit: HeadlineLimit = 100,
         include_description: bool = False, include_timestamp: bool = False, page: str | None = None,
+        include_url: bool = False,
     ) -> dict:
         """Ad hoc Google News search. Supply query or batch searches [{query,language,region}].
-        Results use the same compact rows as get_headlines. Follow next_page with the same queries."""
+        Results use the same compact rows as get_headlines. include_url returns the stored feed URL, not a resolved publisher URL. Follow next_page with the same queries."""
         selected = [search_source(s.query, s.language, s.region) for s in searches]
         if query is not None:
             selected.append(search_source(query, language, region))
         return await service.headlines(selected, since=since, checkpoint=None, limit=limit,
-                                       description=include_description, timestamp=include_timestamp, page=page)
+                                       description=include_description, timestamp=include_timestamp, page=page,
+                                       include_url=include_url)
 
     @mcp.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False))
     async def read_articles(

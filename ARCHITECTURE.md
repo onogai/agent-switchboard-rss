@@ -19,6 +19,8 @@ Grant the last two only to interactive profiles using existing Switchboard grant
 
 Example: `get_headlines(groups=["breaking"], checkpoint="news-breaking", since="2h")` returns publisher-grouped rows like `[1241, "Headline"]`, a batch ID, continuation flag and source errors when applicable. Then `read_articles(ids=[1241])` returns clean text and publisher URL. Acknowledge the batch only after processing and any required delivery. A read with no checkpoint is stateless with respect to acknowledgement.
 
+Both headline tools support `include_url=false` by default. When enabled, append the stored feed URL as the last column after any requested description and timestamp. Google News links can be indirect; `read_articles` remains the way to resolve them and extract article text. This projection does not trigger additional HTTP calls or change checkpoint/page selection.
+
 ## State
 
 Named sources and group memberships are persisted. Sources have an internal stream identity; changing the feed/query/locale creates a new stream rather than reusing the old checkpoint. Enable/name changes preserve it. Article identity is separate from stream observations. Use conservative identifiers supplied by the normalization layer; short article IDs remain stable while retained.

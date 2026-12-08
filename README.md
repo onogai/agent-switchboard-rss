@@ -7,7 +7,7 @@ Screen new headlines cheaply, select relevant articles, and read only those arti
 ## MVP
 
 - Named Google News searches and RSS/Atom sources, grouped and managed through MCP.
-- Compact batch headline results (short IDs and titles; no URLs by default).
+- Compact batch headline results (short IDs and titles; no URLs by default). Optional `include_url=true` on headline reads/search appends the stored feed link, without resolving or fetching the article.
 - Independent named checkpoints, acknowledged only after successful processing.
 - Ad hoc Google News search and batch article reading with lazy URL resolution.
 - One container, SQLite, authenticated Streamable HTTP; no UI, external database or background scheduler.
