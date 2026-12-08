@@ -31,6 +31,6 @@ Prune observations not seen for the retention period (default 30 days) and orpha
 
 Use FastMCP, bounded asynchronous HTTP, feedparser, a maintained Google URL decoder and Trafilatura or equivalent. Test against live sources before settling dependencies. Validate every destination and redirect, including DNS, and avoid blocking the event loop. Failures must remain distinguishable from empty results. Native web is a fallback.
 
-Follow the current [Switchboard add-on contract](https://github.com/onogai/agent-switchboard/blob/main/ADDONS.md): private Compose service, installer-owned data and credentials, Bearer-authenticated MCP, health endpoint and standard discovery. No host ports or custom installer logic.
+Follow the current [Switchboard add-on contract](https://github.com/onogai/agent-switchboard/blob/main/ADDONS.md): private integrated Compose service, package-owned retained SQLite and bearer token, Bearer-authenticated MCP, health endpoint and standard discovery. The two native deployment entry points share one implementation. Integrated mode has no host ports; standalone binds only loopback.
 
 Keep code and documentation minimal; review regularly. Review network limits, payload sizes and live extraction reliability before production.

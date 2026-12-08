@@ -14,7 +14,7 @@ Reduce the cost of recurring news screening. Agents receive compact new headline
 - Initial lookback, bounded pages, explicit continuation, and explicit source failures (including partial failure and expired history). A failed source must not be mistaken for no news.
 - Read selected IDs or public HTTP(S) URLs in batches. Resolve Google links lazily; cache resolved URLs. Return clean text and publisher URLs, useful available metadata, and per-item errors/truncation. No raw HTML or paywall bypass.
 - Bound network concurrency, timeouts, retry/backoff, downloaded bytes and output size. Reject private/local destinations, including DNS and redirects.
-- Single private container, SQLite in installer-managed persistent state, bounded retention, Bearer-authenticated Streamable HTTP and health endpoint. Follow standard Switchboard add-on installation; no Core changes.
+- Single private container, SQLite in add-on-owned persistent state, bounded retention, Bearer-authenticated Streamable HTTP and health endpoint. Use the native Switchboard deployment contract and a standalone entry point.
 - Keep documentation and tool contracts small. Administration tools are intended for the interactive profile via existing Gateway grants. No dependency on Task Queue identifiers or tracing.
 
 ## Acceptance

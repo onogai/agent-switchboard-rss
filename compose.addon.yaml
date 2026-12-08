@@ -18,10 +18,14 @@ services:
       - type: bind
         source: "${SWITCHBOARD_ADDON_STATE_DIR:?}/data"
         target: /data
+        bind:
+          create_host_path: false
       - type: bind
         source: "${SWITCHBOARD_ADDON_STATE_DIR:?}/secrets/mcptoken"
         target: /run/secrets/rss-mcp-token
         read_only: true
+        bind:
+          create_host_path: false
     networks:
       addons:
         aliases: ["${SWITCHBOARD_ADDON_INSTANCE_NAME}"]
