@@ -32,7 +32,7 @@ Approve the five working tools for the intended profiles; grant only interactive
 
 ### Standalone
 
-Initialize the pinned shared library with `git submodule update --init` (or clone with `--recurse-submodules`). Run `./install_standalone.sh` from the checkout as a non-root Docker operator. It
+Clone with `git clone --recurse-submodules https://github.com/onogai/agent-switchboard-rss.git` (after updates, run `git submodule update --init --recursive`). Run `./install_standalone.sh` from the checkout as a non-root Docker operator. It
 creates a private bridge network and exposes MCP only at
 `http://127.0.0.1:8775/mcp`. The client uses the bearer token stored in
 `secrets/mcptoken` under the state directory. Default standalone state:
