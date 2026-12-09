@@ -3,6 +3,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    labels:
+      com.switchboard.addon.state: "${SWITCHBOARD_ADDON_STATE_DIR:?}"
     restart: unless-stopped
     user: "${HOST_UID:?}:${HOST_GID:?}"
     environment:
@@ -14,15 +16,19 @@ services:
       RSS_RETENTION_DAYS: "30"
     volumes:
       - type: bind
-        source: "${SWITCHBOARD_ADDON_STATE:?}/data"
+        source: "${SWITCHBOARD_ADDON_STATE_DIR:?}/data"
         target: /data
+        bind:
+          create_host_path: false
       - type: bind
-        source: "${SWITCHBOARD_ADDON_STATE:?}/secrets/mcptoken"
+        source: "${SWITCHBOARD_ADDON_STATE_DIR:?}/secrets/mcptoken"
         target: /run/secrets/rss-mcp-token
         read_only: true
+        bind:
+          create_host_path: false
     networks:
       addons:
-        aliases: ["addon-${SWITCHBOARD_ADDON_INSTANCE}"]
+        aliases: ["${SWITCHBOARD_ADDON_INSTANCE_NAME}"]
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
@@ -36,4 +42,4 @@ services:
 networks:
   addons:
     external: true
-    name: "${SWITCHBOARD_ADDONS_NETWORK:?}"
+    name: "${SWITCHBOARD_NETWORK:?}"
